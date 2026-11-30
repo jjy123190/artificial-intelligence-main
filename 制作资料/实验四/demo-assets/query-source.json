@@ -1,0 +1,22 @@
+{
+  "title": "Dog being petted",
+  "source_page": "https://mixkit.co/free-stock-video/dog-being-petted-1478/",
+  "source_video": "https://assets.mixkit.co/videos/1478/1478-720.mp4",
+  "license": "Mixkit Stock Video Free License",
+  "license_url": "https://mixkit.co/license/#videoFree",
+  "video_sha256": "d754d8dac54ba252f37af45f1cbefcb283014eccb83d263d978752f6d2e4afa9",
+  "at_seconds": 2.8,
+  "source_size": [
+    1280,
+    720
+  ],
+  "crop_left_top_right_bottom": [
+    211,
+    0,
+    931,
+    720
+  ],
+  "resize": "512x512, Lanczos",
+  "file": "狗狗视频截帧.png",
+  "sha256": "58da9a16a2582e9121b3942248cf6d3b56bf612dd8b2f1bda2478799849689e9"
+}

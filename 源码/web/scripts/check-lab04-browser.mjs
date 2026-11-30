@@ -70,6 +70,11 @@ try {
     assert.equal(await page.locator(".lab4-quickstart").isVisible(), true);
     await audit("initial");
     await screenshot("desktop-initial");
+    // Regional is exercised separately against its released CLI. Keep legacy regression scope.
+    await page
+      .getByRole("combobox", { name: "分类方案", exact: true })
+      .selectOption("graph");
+    await page.locator(".lab4-shot-cards button").nth(0).click();
   });
   await check(
     "rejects invalid and out-of-bound seeds without request",
@@ -365,6 +370,7 @@ try {
     await page.unroute("**/api/labs/lab04/snapshot");
     await page.reload();
     await page.locator(".lab4-setup").waitFor();
+    await page.locator(".lab4-shot-cards button").nth(0).click();
   });
   await check(
     "verified graph extension preserves source metrics and paired evidence",
@@ -375,7 +381,7 @@ try {
       if (!snapshot.graph_extension?.available) return false;
       await page.getByRole("radio", { name: /特征校准/ }).check();
       await page
-        .getByRole("combobox", { name: "校准策略", exact: true })
+        .getByRole("combobox", { name: "分类方案", exact: true })
         .selectOption("graph");
       const response = page.waitForResponse(
         (r) => r.url().endsWith("/api/labs/lab04/run") && r.ok(),
@@ -393,6 +399,9 @@ try {
       );
       await audit("graph prediction");
       await page.getByRole("link", { name: "对比与消融", exact: true }).click();
+      await page
+        .getByRole("combobox", { name: "重点查看", exact: true })
+        .selectOption("graph");
       await page.getByText(/同骨干增量改进/).waitFor();
       assert.equal(snapshot.graph_extension.available, true);
       assert.ok(
@@ -410,7 +419,7 @@ try {
     if (!snapshot.multiview_extension?.available) return false;
     await page.getByRole("radio", { name: /特征校准/ }).check();
     await page
-      .getByRole("combobox", { name: "校准策略", exact: true })
+      .getByRole("combobox", { name: "分类方案", exact: true })
       .selectOption("multiview");
     const response = page.waitForResponse(
       (r) => r.url().endsWith("/api/labs/lab04/run") && r.ok(),
@@ -745,7 +754,7 @@ try {
       if (!snapshot.wide_extension?.available) return false;
       await page.getByRole("radio", { name: /特征校准/ }).check();
       await page
-        .getByRole("combobox", { name: "校准策略", exact: true })
+        .getByRole("combobox", { name: "分类方案", exact: true })
         .selectOption("wide");
       const response = page.waitForResponse(
         (r) => r.url().endsWith("/api/labs/lab04/run") && r.ok(),
@@ -773,7 +782,7 @@ try {
       await page
         .getByRole("combobox", { name: "重点查看", exact: true })
         .selectOption("wide");
-      await page.getByText(/独立较宽模型研究/).waitFor();
+      await page.getByText(/128维骨干＋度量训练 · 独立训练对照/).waitFor();
       assert.ok(
         (await page.locator(".lab4-incremental-note").innerText()).includes(
           "不能归于校准算法",
@@ -790,7 +799,7 @@ try {
       ).json();
       if (!snapshot.wideview_extension?.available) return false;
       const calibration = page.getByRole("combobox", {
-        name: "校准策略",
+        name: "分类方案",
         exact: true,
       });
       await calibration.selectOption("wideview");
@@ -854,7 +863,7 @@ try {
       await page.getByRole("link", { name: "端侧性能", exact: true }).click();
       assert.ok(
         (await page.locator(".lab4-latency-plot").innerText()).includes(
-          "较宽双视图",
+          "128维骨干＋双视图",
         ),
       );
       await page.getByRole("link", { name: "现场推理", exact: true }).click();
@@ -869,7 +878,7 @@ try {
       ).json();
       if (!snapshot.continued_extension?.available) return false;
       const mode = page.getByRole("combobox", {
-        name: "校准策略",
+        name: "分类方案",
         exact: true,
       });
       await mode.selectOption("continued");
@@ -952,7 +961,7 @@ try {
       const data = {
         method: "calibrated",
         calibration: await page
-          .getByRole("combobox", { name: "校准策略", exact: true })
+          .getByRole("combobox", { name: "分类方案", exact: true })
           .inputValue(),
         shots: 1,
         seed: Number(
@@ -1094,7 +1103,7 @@ try {
         shots: 1,
         seed: 314159,
         calibration: await page
-          .getByRole("combobox", { name: "校准策略", exact: true })
+          .getByRole("combobox", { name: "分类方案", exact: true })
           .inputValue(),
       };
       const response = await page.request.post(base + "/api/labs/lab04/run", {

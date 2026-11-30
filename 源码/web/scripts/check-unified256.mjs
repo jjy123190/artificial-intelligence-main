@@ -1,0 +1,35 @@
+import { chromium } from "playwright";
+import fs from "node:fs/promises";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+const base=process.env.LAB04_TEST_URL||"http://127.0.0.1:8766";
+const out=path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../.local/sync-20261128/browser");await fs.mkdir(out,{recursive:true});
+const browser=await chromium.launch({headless:true,executablePath:process.env.PLAYWRIGHT_EXECUTABLE_PATH||"C:/Program Files/Google/Chrome/Application/chrome.exe"});
+const page=await browser.newPage({viewport:{width:1500,height:1100},deviceScaleFactor:1});
+const errors=[];page.on("pageerror",e=>errors.push(e.message));
+const live=[];page.on("response",async r=>{if(r.url().endsWith("/unified/run")&&r.ok())live.push(await r.json());});
+try {
+ await page.goto(base+"/#/labs/lab04/inference");
+ await page.getByRole("heading",{name:"小样本分类实验室"}).waitFor();
+ await page.getByText("模型就绪",{exact:true}).waitFor({timeout:45000});
+ await page.getByRole("button",{name:"同任务对比三种方法",exact:true}).click();
+ await page.getByRole("heading",{name:"本次分类结果",exact:true}).waitFor({timeout:180000});
+ if(live.length!==3)throw new Error("Expected three real inference responses");
+ await page.screenshot({path:path.join(out,"inference.png"),fullPage:true});
+ await page.locator(".u256-results").screenshot({path:path.join(out,"live-result.png")});
+ await page.getByRole("link",{name:"对比与消融",exact:true}).click();
+ await page.getByRole("heading",{name:"同骨干逐模块消融",exact:true}).waitFor();
+ await page.screenshot({path:path.join(out,"evaluation.png"),fullPage:true});
+ await page.getByRole("link",{name:"方法与协议",exact:true}).click();
+ await page.getByRole("heading",{name:"均值方差校准与原型自适应",exact:true}).waitFor();
+ await page.screenshot({path:path.join(out,"protocol.png"),fullPage:true});
+ await page.setViewportSize({width:390,height:844});
+ await page.getByRole("link",{name:"现场推理",exact:true}).click();
+ const sizes=await page.evaluate(()=>({scroll:document.documentElement.scrollWidth,width:innerWidth}));
+ if(sizes.scroll>sizes.width+1)throw new Error("Mobile horizontal overflow: "+JSON.stringify(sizes));
+ await page.screenshot({path:path.join(out,"mobile.png"),fullPage:true});
+ if(errors.length)throw new Error(errors.join("\n"));
+ await fs.writeFile(path.join(out,"live.json"),JSON.stringify(live,null,2));
+ await fs.writeFile(path.join(out,"checks.json"),JSON.stringify({pages:3,mobile_overflow:false,console_errors:errors,runs:live.map(r=>({method:r.method,correct:r.correct,total:r.total,latency_ms:r.latency_ms,seed:r.seed}))},null,2));
+ console.log(JSON.stringify({status:"passed",runs:live.length,pages:3,mobile_overflow:false}));
+}finally{await browser.close();}

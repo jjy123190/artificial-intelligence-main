@@ -7,7 +7,7 @@ from unittest.mock import Mock
 
 from fastapi.testclient import TestClient
 from backend.api import create_app
-from backend.lab_four import LabFourService
+from backend.lab_four import LabFourService, LABELS
 
 
 class LabFourApiTests(unittest.TestCase):
@@ -58,6 +58,11 @@ class LabFourSnapshotEvidenceTests(unittest.TestCase):
         measured = json.loads((directory / "results.json").read_text(encoding="utf-8"))
         self.assertEqual(len(snapshot["provenance"]["artifact_revision"]), 64)
         for row in snapshot["comparisons"]:
+            if row["method"] == "regional":
+                from experiments.lab04.regional_web_audit import audit_regional
+                source = next(r for r in audit_regional(directory)["rows"] if r["shot"] == row["shot"])
+                self.assertEqual(row, {**source, "label": LABELS["regional"]})
+                continue
             entries = measured["rows"]
             if row["method"] in ("graph", "multiview", "wide", "wideview", "continued"):
                 entries = json.loads((directory / f"{row['method']}_results.json").read_text(encoding="utf-8"))["rows"]

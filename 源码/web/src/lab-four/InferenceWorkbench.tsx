@@ -32,9 +32,9 @@ import QueryExplorer from "./QueryExplorer";
 
 type Run = { input: EpisodeRequest; result: EpisodeResult };
 const methodDetails: Record<Method, string> = {
-  baseline: "固定图像特征 · 最近原型分类",
-  calibrated: "统计量收缩 · 原型自适应更新",
-  maml: "支持集梯度适应 · 全网络元学习",
+  baseline: "监督学习对照 · 支持集原型分类",
+  calibrated: "类统计校准 · 任务内匹配",
+  maml: "元学习对照 · 支持集梯度适应",
 };
 
 export default function InferenceWorkbench({
@@ -45,9 +45,15 @@ export default function InferenceWorkbench({
   active: boolean;
 }) {
   const [method, setMethod] = useState<Method>("calibrated");
-  const [shots, setShots] = useState<1 | 5>(1);
+  const [shots, setShots] = useState<1 | 5>(
+    snapshot.regional_extension?.available ? 5 : 1,
+  );
   const [calibration, setCalibration] = useState<Calibration>(
-    snapshot.graph_extension?.available ? "graph" : "full",
+    snapshot.regional_extension?.available
+      ? "regional"
+      : snapshot.graph_extension?.available
+        ? "graph"
+        : "full",
   );
   const [seed, setSeed] = useState("20261124");
   const [runs, setRuns] = useState<Run[]>([]);
@@ -61,6 +67,8 @@ export default function InferenceWorkbench({
   const runButton = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     if (busy) return;
+    if (calibration === "regional" && !snapshot.regional_extension?.available)
+      setCalibration(snapshot.graph_extension?.available ? "graph" : "full");
     if (calibration === "continued" && !snapshot.continued_extension?.available)
       setCalibration(snapshot.graph_extension?.available ? "graph" : "full");
     if (calibration === "wideview" && !snapshot.wideview_extension?.available)
@@ -79,6 +87,7 @@ export default function InferenceWorkbench({
     snapshot.wide_extension?.available,
     snapshot.wideview_extension?.available,
     snapshot.continued_extension?.available,
+    snapshot.regional_extension?.available,
   ]);
   const current = runs.find((r) => runKey(r.input) === selected) || runs.at(-1);
   const result = current?.result;
@@ -123,7 +132,8 @@ export default function InferenceWorkbench({
               calibration === "multiview" ||
               calibration === "wide" ||
               calibration === "wideview" ||
-              calibration === "continued"
+              calibration === "continued" ||
+              calibration === "regional"
               ? calibration
               : `${calibration}_only`
             : method),
@@ -138,7 +148,8 @@ export default function InferenceWorkbench({
               calibration === "multiview" ||
               calibration === "wide" ||
               calibration === "wideview" ||
-              calibration === "continued"
+              calibration === "continued" ||
+              calibration === "regional"
                 ? calibration
                 : calibration === "none"
                   ? "alignment_only"
@@ -183,7 +194,7 @@ export default function InferenceWorkbench({
           method: "POST",
           body: JSON.stringify(task),
           signal: controller.signal,
-          timeoutMs: 120_000,
+          timeoutMs: task.calibration === "regional" ? 240_000 : 120_000,
         });
         if (controller.signal.aborted || pending.current !== controller) return;
         if (
@@ -327,7 +338,11 @@ export default function InferenceWorkbench({
                   />
                   <span>
                     <strong>{methodNames[id]}</strong>
-                    <small>{methodDetails[id]}</small>
+                    <small>
+                      {id === "calibrated" && calibration === "regional"
+                        ? "全局与局部匹配 · 多起点原型"
+                        : methodDetails[id]}
+                    </small>
                   </span>
                 </label>
               ))}
@@ -335,7 +350,7 @@ export default function InferenceWorkbench({
           </fieldset>
           {method === "calibrated" && (
             <label className="lab4-control-label">
-              校准策略
+              分类方案
               <select
                 value={calibration}
                 onChange={(e) => setCalibration(e.target.value as Calibration)}
@@ -351,7 +366,9 @@ export default function InferenceWorkbench({
                       (id !== "wideview" ||
                         snapshot.wideview_extension?.available) &&
                       (id !== "continued" ||
-                        snapshot.continued_extension?.available),
+                        snapshot.continued_extension?.available) &&
+                      (id !== "regional" ||
+                        snapshot.regional_extension?.available),
                   )
                   .map(([id, name]) => (
                     <option key={id} value={id}>
@@ -361,21 +378,27 @@ export default function InferenceWorkbench({
               </select>
             </label>
           )}
+          {method === "calibrated" && calibration === "regional" && (
+            <p className="lab4-footnote">
+              ResNet12提取全局与局部特征，结合多起点原型分类。约249万参数，GPU训练，本机CPU推理；
+              5-shot会编码多个裁剪视图，首次运行可能需要约一分钟。正式均值不等于每次任务得分。
+            </p>
+          )}
           {method === "calibrated" &&
             (calibration === "wide" ||
               calibration === "wideview" ||
               calibration === "continued") && (
               <p className="lab4-footnote">
-                此选项使用独立较宽骨干（
+                此方案使用128维ResNet12骨干（
                 {snapshot.wide_extension?.model?.parameters.toLocaleString(
                   "zh-CN",
                 )}
-                参数）与额外训练，不是原64维骨干的同预算消融。
+                参数）与额外训练，和64维对照的容量及训练预算分别记录。
               </p>
             )}
           {method === "calibrated" && calibration === "wideview" && (
             <p className="lab4-footnote">
-              相对较宽单视图没有新增训练，但每图编码原图与翻转图两次。两种shot都在验证类锁定为均值聚合与训练类内白化。
+              相对128维度量训练方案没有新增训练，但每图编码原图与翻转图两次。两种shot都在验证类锁定为均值聚合与训练类内白化。
             </p>
           )}
           {method === "calibrated" && calibration === "continued" && (
@@ -604,7 +627,8 @@ export default function InferenceWorkbench({
                   本次分类结果
                 </h2>
                 <p>
-                  {result.way}-way {result.shots}-shot · 种子 {result.seed}
+                  {runName(result)} · {result.way}-way {result.shots}-shot ·
+                  种子 {result.seed}
                 </p>
               </div>
               <div className="lab4-result-actions">
@@ -755,7 +779,9 @@ export default function InferenceWorkbench({
                   <p>
                     {result.feature_motion === "real_support_adaptation"
                       ? "两次投影来自网络真实适应前后的特征。"
-                      : "图像特征不移动；校准修正类别原型或距离度量。"}
+                      : result.calibration === "regional"
+                        ? "局部匹配与全局特征共同参与判断；下图展示任务特征和描述性类别中心。"
+                        : "图像特征不移动；校准修正类别原型或距离度量。"}
                   </p>
                 </div>
               </header>

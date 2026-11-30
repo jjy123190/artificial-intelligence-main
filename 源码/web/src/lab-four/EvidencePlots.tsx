@@ -50,15 +50,17 @@ export function AccuracyPlot({
           <span className="lab4-plot-label">
             {row.label}
             <small>
-              {row.method === "wide" ||
-              row.method === "wideview" ||
-              row.method === "continued"
-                ? "独立较宽模型 · 非同预算消融"
-                : row.transductive
-                  ? row.balanced_queries
-                    ? "均衡转导"
-                    : "转导"
-                  : "归纳"}
+              {row.method === "regional"
+                ? "256维骨干＋空间特征头 · 均衡转导"
+                : row.method === "wide" ||
+                    row.method === "wideview" ||
+                    row.method === "continued"
+                  ? "128维骨干 · 训练预算单列"
+                  : row.transductive
+                    ? row.balanced_queries
+                      ? "均衡转导"
+                      : "转导"
+                    : "归纳"}
             </small>
           </span>
           <span className="lab4-plot-track" aria-hidden="true">

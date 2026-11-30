@@ -10,9 +10,11 @@ $runtime = Join-Path $root 'outputs\runtime'
 $fragment = if ($Entry -eq 'home') { '#/home' } else { '#/labs/' + $Entry }
 $statePath = Join-Path $runtime 'server.json'
 . (Join-Path $root 'scripts\web_python.ps1')
+. (Join-Path $root 'scripts\web_runtime.ps1')
 $hash = [Security.Cryptography.SHA256]::Create()
 $workspaceId = ([BitConverter]::ToString($hash.ComputeHash([Text.Encoding]::UTF8.GetBytes($root.ToLowerInvariant())))).Replace('-','').ToLowerInvariant().Substring(0,16)
 $hash.Dispose()
+$expectedRevision = Get-WebRuntimeRevision -Root $root
 
 function Open-Website([string]$Address) {
     if ($NoBrowser) { return }
@@ -41,35 +43,47 @@ try {
     Start-Transcript -LiteralPath $launchLog -Append | Out-Null
     $transcribing = $true
 
-# Check the recorded service first, before resolving/installing Python or rebuilding assets.
+# Reuse only a process whose loaded code matches this checkout.
+$state = $null
+$health = $null
 if (Test-Path -LiteralPath $statePath -PathType Leaf) {
     try {
         $state = Get-Content -LiteralPath $statePath -Raw -Encoding UTF8 | ConvertFrom-Json
         if ($state.root -eq $root -and $state.running) {
             $health = Invoke-RestMethod -Uri ($state.url + '/api/health') -TimeoutSec 2
-            if ($health.app -eq 'equity-reasoning-web' -and $health.workspace_id -eq $workspaceId) {
-                Write-Output ('网站已运行：' + $state.url)
-                Write-Output ('目标页面：' + $state.url + '/' + $fragment)
-                Open-Website ($state.url + "/" + $fragment)
-                exit 0
-            }
         }
-    } catch {}
+    } catch { $health = $null }
+    if ($health.app -eq 'equity-reasoning-web' -and $health.workspace_id -eq $workspaceId) {
+        if ($health.runtime_revision -eq $expectedRevision) {
+            Write-Output ('网站已运行：' + $state.url)
+            Write-Output ('目标页面：' + $state.url + '/' + $fragment)
+            Open-Website ($state.url + '/' + $fragment)
+            exit 0
+        }
+        Write-Output '检测到网站文件已更新，正在重新加载服务。'
+        Stop-OutdatedWebService -Root $root -Port ([int]$state.port)
+        $Port = [int]$state.port
+        $state.running = $false
+        $state | ConvertTo-Json | Set-Content -LiteralPath $statePath -Encoding UTF8
+    }
 }
 
 $selectedPort = $null
 $lastPort = [Math]::Min(65535, $Port + 9)
 for ($candidate = $Port; $candidate -le $lastPort; $candidate++) {
     $candidateUrl = 'http://127.0.0.1:' + $candidate
-    try {
-        $health = Invoke-RestMethod -Uri ($candidateUrl + '/api/health') -TimeoutSec 1
-        if ($health.app -eq 'equity-reasoning-web' -and $health.workspace_id -eq $workspaceId) {
+    $health = $null
+    try { $health = Invoke-RestMethod -Uri ($candidateUrl + '/api/health') -TimeoutSec 1 } catch {}
+    if ($health.app -eq 'equity-reasoning-web' -and $health.workspace_id -eq $workspaceId) {
+        if ($health.runtime_revision -eq $expectedRevision) {
             Write-Output ('网站已运行：' + $candidateUrl)
             Write-Output ('目标页面：' + $candidateUrl + '/' + $fragment)
-            Open-Website ($candidateUrl + "/" + $fragment)
+            Open-Website ($candidateUrl + '/' + $fragment)
             exit 0
         }
-    } catch {}
+        Write-Output '检测到网站文件已更新，正在重新加载服务。'
+        Stop-OutdatedWebService -Root $root -Port $candidate
+    }
     $listener = New-Object Net.Sockets.TcpListener([Net.IPAddress]::Loopback, $candidate)
     try { $listener.Start(); $selectedPort = $candidate; break }
     catch {} finally { $listener.Stop() }
@@ -91,6 +105,7 @@ if (-not (Test-Path -LiteralPath (Join-Path $root 'web\dist\index.html'))) {
 }
 New-Item -ItemType Directory -Path $runtime -Force | Out-Null
 [IO.File]::WriteAllText((Join-Path $runtime 'python-path.txt'), $python, (New-Object Text.UTF8Encoding($false)))
+$expectedRevision = Get-WebRuntimeRevision -Root $root
 $url = 'http://127.0.0.1:' + $Port
 $arguments = @('-B', '-X', 'utf8', ('"' + $mainPath + '"'), 'web', '--port', [string]$Port)
 $previousLogMode = $env:EQUITY_WEB_FILE_LOG
@@ -98,13 +113,13 @@ $env:EQUITY_WEB_FILE_LOG = '1'
 try {
     $process = Start-Process -FilePath $python -ArgumentList $arguments -WorkingDirectory $root -WindowStyle Hidden -PassThru
 } finally { $env:EQUITY_WEB_FILE_LOG = $previousLogMode }
-@{pid=$process.Id;port=$Port;url=$url;root=$root;python=$python;workspace_id=$workspaceId;running=$true;started_at=(Get-Date).ToUniversalTime().ToString('o')} | ConvertTo-Json | Set-Content -LiteralPath $statePath -Encoding UTF8
+@{pid=$process.Id;port=$Port;url=$url;root=$root;python=$python;workspace_id=$workspaceId;runtime_revision=$expectedRevision;running=$true;started_at=(Get-Date).ToUniversalTime().ToString('o')} | ConvertTo-Json | Set-Content -LiteralPath $statePath -Encoding UTF8
 $ready = $false
 for ($i = 0; $i -lt 100; $i++) {
     Start-Sleep -Milliseconds 200
     try {
         $health = Invoke-RestMethod -Uri ($url + '/api/health') -TimeoutSec 1
-        if ($health.app -eq 'equity-reasoning-web' -and $health.workspace_id -eq $workspaceId) { $ready = $true; break }
+        if ($health.app -eq 'equity-reasoning-web' -and $health.workspace_id -eq $workspaceId -and $health.runtime_revision -eq $expectedRevision) { $ready = $true; break }
     } catch {}
     if ($process.HasExited) { break }
 }

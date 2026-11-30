@@ -19,32 +19,24 @@ class LabFourDeliveryTests(unittest.TestCase):
             path=source/name;path.parent.mkdir(parents=True,exist_ok=True);path.write_text('fixture',encoding='utf-8')
         for name in ('.local/private.json','.state/personal.json','web/node_modules/package.json'):
             path=source/name;path.parent.mkdir(parents=True,exist_ok=True);path.write_text('private',encoding='utf-8')
-        self.current=self.root/'deliverables/lab4/当前版本';self.current.mkdir(parents=True)
+        from scripts.package_lab04_delivery import RECORD, METHOD_IDS
+        self.current=self.root/'deliverables/lab4';self.current.mkdir(parents=True)
         for name in CURRENT_REQUIRED:(self.current/name).write_text('fixture '+name,encoding='utf-8')
-        self.revision='a'*64
-        digest=lambda name:hashlib.sha256((self.current/name).read_bytes()).hexdigest()
-        runs=[{'artifact_revision':self.revision,'method':method,'shots':shot,'total':75,'correct':30,'accuracy':.4,
-               'support_ids':[f's{i}' for i in range(shot*5)],'query_ids':[f'q{i}' for i in range(75)]}
-              for method,shot in [('baseline',1),('calibrated',1),('maml',1),('calibrated',5)]]
-        entries={
-            'report_evidence.json':{'artifact_revision':self.revision,'report_sha256':digest('实验四_小样本分类与特征校准_当前整合报告.md')},
-            'slides_evidence.json':{'artifact_revision':self.revision,'slide_sha256':digest('实验四_小样本分类与特征校准_当前汇报.pptx')},
-            'presentation_evidence.json':{'artifact_revision':self.revision,'slides_sha256':digest('实验四_小样本分类与特征校准_当前汇报.pptx'),'video_sha256':digest('实验四_当前版本PPT讲解.mp4')},
-            'demo_evidence.json':{'artifact_revision':self.revision,'runs':runs,'console_errors':[],'video_sha256':digest('实验四_当前页面与真实推理_Demo.mp4')},
-            'media_support_evidence.json':{'artifact_revision':self.revision,'files':{name:digest(name) for name in CURRENT_REQUIRED if name.endswith(('.jpg','.vtt'))}},
-        }
-        for name,value in entries.items():(self.current/name).write_text(json.dumps(value),encoding='utf-8')
+        (self.current/'用户编辑中的演示.pptx').write_text('private',encoding='utf8');self.revision='a'*64
+        self.record=self.root/RECORD;self.record.parent.mkdir(parents=True)
+        correct={m:30 for m in METHOD_IDS};shots={str(s):{'support_ids':[f's{i}' for i in range(5*s)],'query_ids':[f'q{i}' for i in range(75)],'correct_by_method':correct} for s in (1,5)}
+        self.data={'revision':self.revision,'files':{n:hashlib.sha256((self.current/n).read_bytes()).hexdigest() for n in CURRENT_REQUIRED},'dataset':'mini-ImageNet','methods':list(METHOD_IDS),'shots':shots,'same_input_upload_predictions':975,'document':{'paired_contrasts':11},'video':{'methods':list(METHOD_IDS),'correct_by_method':correct,'result_before_navigation':True,'single_unlabeled_upload':True,'seconds':120,'frames':3600,'width':1920,'height':1080,'audio_tracks':0,'subtitle_tracks':0}};self.record.write_text(json.dumps(self.data),encoding='utf8')
 
     def tearDown(self):self.temp.cleanup()
 
-    def test_bundle_layout_checksums_captions_and_launcher_are_correct(self):
-        with patch('experiments.lab04.artifact_audit.audit_publication',return_value={'artifact_revision':self.revision}):
+    def test_bundle_layout_checksums_allowlist_and_launcher_are_correct(self):
+        with patch('scripts.package_lab04_delivery.deployment_revision',return_value=self.revision):
             result=build_delivery(self.root)
         self.assertTrue(result['all_hashes_match'])
         with zipfile.ZipFile(result['archive']) as z:
             names=set(z.namelist());hashes=json.loads(z.read('SHA256.json'))
             self.assertEqual(names,set(hashes)|{'SHA256.json'})
-            self.assertIn('源码/main.py',names);self.assertIn('deliverables/lab4/当前版本/实验四_当前版本PPT讲解.vtt',names)
+            self.assertIn('源码/main.py',names);self.assertEqual({n for n in names if n.startswith('deliverables/')},{'deliverables/lab4/'+n for n in CURRENT_REQUIRED})
             self.assertFalse(any('.local/' in name or '.state/' in name or '/node_modules/' in name for name in names))
             launcher=z.read('打开实验四.cmd').decode('utf-8')
             self.assertIn('源码\\experiments\\lab04\\打开网站.cmd',launcher)
@@ -56,19 +48,17 @@ class LabFourDeliveryTests(unittest.TestCase):
         with self.assertRaises(FileNotFoundError):material_files(self.root)
 
     def test_wrong_media_revision_and_changed_demo_are_rejected(self):
-        file=self.current/'demo_evidence.json';original=file.read_bytes();value=json.loads(original);value['artifact_revision']='b'*64
-        file.write_text(json.dumps(value),encoding='utf-8')
-        with self.assertRaisesRegex(ValueError,'mix publication'):verify_materials(self.root)
-        file.write_bytes(original);(self.current/'实验四_当前页面与真实推理_Demo.mp4').write_bytes(b'changed')
-        with self.assertRaisesRegex(ValueError,'Demo video'):verify_materials(self.root)
+        self.data['video']['seconds']=90;self.record.write_text(json.dumps(self.data),encoding='utf8')
+        with self.assertRaisesRegex(ValueError,'Incomplete'):verify_materials(self.root)
+        self.data['video']['seconds']=120;self.record.write_text(json.dumps(self.data),encoding='utf8');(self.current/CURRENT_REQUIRED[-1]).write_bytes(b'changed')
+        with self.assertRaisesRegex(ValueError,'checksum mismatch'):verify_materials(self.root)
 
     def test_unpaired_real_demo_claim_is_rejected(self):
-        file=self.current/'demo_evidence.json';value=json.loads(file.read_text())
-        value['runs'][1]['query_ids'].reverse();file.write_text(json.dumps(value),encoding='utf-8')
-        with self.assertRaisesRegex(ValueError,'not paired'):verify_materials(self.root)
+        self.data['video']['correct_by_method']={};self.record.write_text(json.dumps(self.data),encoding='utf8')
+        with self.assertRaisesRegex(ValueError,'Incomplete'): verify_materials(self.root)
 
     def test_changed_model_revision_prevents_packaging(self):
-        with patch('experiments.lab04.artifact_audit.audit_publication',return_value={'artifact_revision':'other'}):
+        with patch('scripts.package_lab04_delivery.deployment_revision',return_value='other'):
             with self.assertRaisesRegex(ValueError,'do not describe'):build_delivery(self.root)
         self.assertFalse((self.source/'outputs/submissions').exists())
 

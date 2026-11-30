@@ -1,4 +1,4 @@
-"""Create one runnable lab04 delivery including source and versioned materials.
+"""Create one runnable lab04 delivery including source and the three verified classroom materials.
 
 Keeps the source checkout at 源码/ beside deliverables/ so approved download
 paths work after extraction. All files are explicitly checksummed; no .local,
@@ -13,13 +13,13 @@ from pathlib import Path
 import zipfile
 from .package_project import ROOT, build_package
 
-ALLOWED={'.md','.docx','.pdf','.pptx','.mp4','.srt','.vtt','.jpg','.json'}
 CURRENT_REQUIRED=(
- '实验四_小样本分类与特征校准_当前整合报告.md','实验四_小样本分类与特征校准_当前整合报告.docx','实验四_小样本分类与特征校准_当前整合报告.pdf',
- '实验四_小样本分类与特征校准_当前汇报.pptx','实验四_当前页面与真实推理_Demo.mp4','实验四_当前版本PPT讲解.mp4',
- '实验四_当前页面与真实推理_Demo.vtt','实验四_当前版本PPT讲解.vtt','实验四_当前Demo预览.jpg','实验四_当前PPT预览.jpg',
- 'report_evidence.json','slides_evidence.json','demo_evidence.json','presentation_evidence.json','media_support_evidence.json')
-
+    '实验四_小样本学习与特征校准_实验报告.docx',
+    '实验四_小样本学习与特征校准_汇报_实时推理.pptx',
+    '实验四_网站操作演示_Demo.mp4',
+)
+RECORD=Path('制作资料/实验四/实时交付记录.json')
+METHOD_IDS=frozenset('regional full baseline maml no_alignment no_mean no_variance no_update no_balance full_flip full_local full_flip_local maml_no_adapt'.split())
 
 def hash_file(path):
     value=hashlib.sha256()
@@ -29,44 +29,34 @@ def hash_file(path):
 
 
 def material_files(repo):
-    repo=Path(repo).resolve();root=repo/'deliverables/lab4';current=root/'当前版本'
-    if not root.is_dir():raise FileNotFoundError('Root deliverables/lab4 is required for the full bundle')
-    for name in CURRENT_REQUIRED:
-        if not(current/name).is_file():raise FileNotFoundError('Current material missing: '+name)
-    files=[]
-    for path in root.rglob('*'):
-        if path.is_symlink() or not path.resolve().is_relative_to(root):raise ValueError('Unsafe material path')
-        if path.is_file() and path.suffix.lower() in ALLOWED and not path.name.startswith('~$'):files.append(path)
-    return sorted(files)
+    repo=Path(repo).resolve();root=repo/'deliverables/lab4'
+    files=[root/name for name in CURRENT_REQUIRED]
+    for path in files:
+        if path.is_symlink() or not path.resolve().is_relative_to(repo) or root.is_symlink(): raise ValueError('Unsafe material path')
+        if not path.is_file():raise FileNotFoundError(f'缺少已发布材料：{path.name}')
+    return files  # allowlist: never include Office lock files, backups, or the user’s other presentation
 
 
 def verify_materials(repo):
-    root=Path(repo)/'deliverables/lab4/当前版本'
-    report=json.loads((root/'report_evidence.json').read_text(encoding='utf-8'))
-    slides=json.loads((root/'slides_evidence.json').read_text(encoding='utf-8'))
-    demo=json.loads((root/'demo_evidence.json').read_text(encoding='utf-8'))
-    presentation=json.loads((root/'presentation_evidence.json').read_text(encoding='utf-8'))
-    support=json.loads((root/'media_support_evidence.json').read_text(encoding='utf-8'))
-    revisions={v['artifact_revision'] for v in (report,slides,demo,presentation,support)}
-    if len(revisions)!=1:raise ValueError('Materials mix publication revisions')
-    support_names={'实验四_当前页面与真实推理_Demo.vtt','实验四_当前版本PPT讲解.vtt','实验四_当前Demo预览.jpg','实验四_当前PPT预览.jpg'}
-    if set(support.get('files',{}))!=support_names:raise ValueError('Incomplete caption/poster identity')
-    checks=[('实验四_小样本分类与特征校准_当前整合报告.md',report['report_sha256']),
-            ('实验四_小样本分类与特征校准_当前汇报.pptx',slides['slide_sha256']),
-            ('实验四_当前版本PPT讲解.mp4',presentation['video_sha256']),*support['files'].items()]
-    for name,digest in checks:
-        path=root/name
-        if path.is_symlink() or not path.resolve().is_relative_to(root.resolve()) or hash_file(path)!=digest:raise ValueError('Material checksum mismatch: '+name)
-    if demo.get('video_sha256')!=hash_file(root/'实验四_当前页面与真实推理_Demo.mp4'):raise ValueError('Demo video differs from recorded evidence')
-    if presentation['slides_sha256']!=slides['slide_sha256'] or len(demo['runs'])!=4 or demo['console_errors']:
-        raise ValueError('Slides/video or real-demo evidence incomplete')
-    runs=demo['runs']
-    for run in runs:
-        if run.get('artifact_revision')!=report['artifact_revision'] or run.get('total')!=75 or run.get('shots') not in (1,5):raise ValueError('Demo run belongs to another evidence revision')
-        if type(run.get('correct')) is not int or not 0<=run['correct']<=75 or abs(run['accuracy']-run['correct']/75)>1e-9:raise ValueError('Invalid demo run score')
-        if len(run['support_ids'])!=5*run['shots'] or len(set(run['query_ids']))!=75 or set(run['support_ids'])&set(run['query_ids']):raise ValueError('Invalid demo task sample identities')
-    if {run['method'] for run in runs[:3]}!={'baseline','maml','calibrated'} or any(run['support_ids']!=runs[0]['support_ids'] or run['query_ids']!=runs[0]['query_ids'] for run in runs[:3]):raise ValueError('Demo three-method comparison is not paired')
-    return revisions.pop()
+    import re
+    repo=Path(repo).resolve();files=material_files(repo);record=json.loads((repo/RECORD).read_bytes())
+    rev=record['revision']; hashes=record['files']
+    if not re.fullmatch(r'[a-f0-9]{64}',rev) or set(hashes)!=set(CURRENT_REQUIRED): raise ValueError('Invalid published identities')
+    for p in files:
+        if hash_file(p)!=hashes[p.name]:raise ValueError('Material checksum mismatch: '+p.name)
+    if record['dataset']!='mini-ImageNet' or set(record['methods'])!=METHOD_IDS or len(record['methods'])!=13 or set(record['shots'])!={'1','5'}: raise ValueError('Invalid real-task coverage')
+    for shot,run in record['shots'].items():
+        si,qi,correct=run['support_ids'],run['query_ids'],run['correct_by_method']
+        if len(si)!=5*int(shot) or len(qi)!=75 or len(set(si+qi))!=len(si)+len(qi) or set(correct)!=METHOD_IDS or not all(type(n) is int and 0<=n<=75 for n in correct.values()):raise ValueError('Invalid live task evidence')
+    v=record['video']
+    if (set(v['methods'])!=METHOD_IDS or len(v['methods'])!=13 or v['correct_by_method']!=record['shots']['5']['correct_by_method'] or v['result_before_navigation'] is not True or v['single_unlabeled_upload'] is not True or
+        (v['seconds'],v['frames'],v['width'],v['height'],v['audio_tracks'],v['subtitle_tracks'])!=(120,3600,1920,1080,0,0) or record['same_input_upload_predictions']!=975 or record['document']['paired_contrasts']!=11):raise ValueError('Incomplete live presentation evidence')
+    return rev
+
+
+def deployment_revision(source):
+    from backend.lab_four_live import LiveLabFourService
+    return LiveLabFourService(source/'outputs/lab04').snapshot()['revision']
 
 
 def build_delivery(repo=None):
@@ -74,17 +64,13 @@ def build_delivery(repo=None):
     source=repo/'源码'
     if not source.is_dir():raise FileNotFoundError('Bundle expects repo/源码')
     files=material_files(repo);revision=verify_materials(repo)
-    from experiments.lab04.artifact_audit import audit_publication
-    if audit_publication(source/'outputs/lab04')['artifact_revision']!=revision:raise ValueError('Materials do not describe current published model')
+    if deployment_revision(source)!=revision:raise ValueError('Materials do not describe deployed model')
     source_package=build_package('lab04',source)
     directory=source/'outputs/submissions';destination=directory/('lab04-complete-delivery-'+datetime.now().strftime('%Y%m%d-%H%M%S')+'.zip')
     temporary=destination.with_suffix('.zip.tmp');hashes={}
-    note=('实验四完整交付包\n\n先双击根目录“打开实验四.cmd”。源码位于源码目录，报告/幻灯片/视频位于deliverables/lab4/当前版本。\n'
-          '本包描述当前已发布模型，未发布候选不作为成绩；v1和各补充记录另存历史。\n'
-          'PPT讲解使用本机标准合成语音；Demo为实际浏览器操作、无旁白，附中文字幕。\n'
-          '依赖未安装时首次启动需要按源码README准备；完整训练数据、.local、node_modules和私人状态不在包中。\n'
-          '课程组员关联、项目创建和管理员提交需在课程平台实际确认；本包不等于已经提交。\n'
-          '全文件哈希见SHA256.json，源码内另有文件校验清单。\n').encode('utf-8')
+    note=('实验四：打开根目录“打开实验四.cmd”。依赖若未安装，先按源码/README.md准备。\n'
+          '成绩来自网页本地CPU推理，启动时不显示准确率。报告、实时推理PPT和120秒静音演示在deliverables/lab4。\n'
+          '教师要求核对和实测记录在制作资料/实验四；完整清单见SHA256.json。\n').encode('utf-8')
     launcher='@echo off\r\nsetlocal\r\nchcp 65001 >nul\r\ncall "%~dp0源码\\experiments\\lab04\\打开网站.cmd" %*\r\nexit /b %errorlevel%\r\n'.encode('utf-8')
     try:
         with zipfile.ZipFile(source_package['archive']) as src,zipfile.ZipFile(temporary,'w',zipfile.ZIP_DEFLATED) as archive:
@@ -94,11 +80,9 @@ def build_delivery(repo=None):
                 content=src.read(info.filename);name='源码/'+info.filename;archive.writestr(name,content);hashes[name]=hashlib.sha256(content).hexdigest()
             for path in files:
                 name=path.relative_to(repo).as_posix();archive.write(path,name);hashes[name]=hash_file(path)
-            materials_source=repo/'制作资料/实验四'
-            if materials_source.is_dir():
-                for path in sorted(materials_source.iterdir()):
-                    if path.is_file() and not path.is_symlink() and path.suffix in ('.py','.mjs','.ps1','.json','.md'):
-                        name=path.relative_to(repo).as_posix();archive.write(path,name);hashes[name]=hash_file(path)
+            for path in [repo/RECORD, repo/'制作资料/实验四/要求与证据核对.md']:
+                if path.is_file() and not path.is_symlink() and path.resolve().is_relative_to(repo):
+                    name=path.relative_to(repo).as_posix();archive.write(path,name);hashes[name]=hash_file(path)
             for name,content in (('交付说明.txt',note),('打开实验四.cmd',launcher)):
                 archive.writestr(name,content);hashes[name]=hashlib.sha256(content).hexdigest()
             archive.writestr('SHA256.json',json.dumps(hashes,ensure_ascii=False,indent=2))
@@ -110,7 +94,7 @@ def build_delivery(repo=None):
         temporary.replace(destination)
     finally:temporary.unlink(missing_ok=True)
     return {'archive':str(destination),'bytes':destination.stat().st_size,'sha256':hash_file(destination),'files':len(hashes),
-            'artifact_revision':revision,'source_archive':source_package['archive'],'current_and_historical_materials':True,'all_hashes_match':True,'private_state_excluded':True}
+            'artifact_revision':revision,'source_archive':source_package['archive'],'live_materials_only':True,'all_hashes_match':True,'private_state_excluded':True}
 
 
 if __name__=='__main__':

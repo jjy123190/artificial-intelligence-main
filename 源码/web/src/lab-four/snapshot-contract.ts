@@ -33,6 +33,7 @@ const pairFields = [
   ["paired_vs_multiview", "paired_vs_multiview_ci95"],
   ["paired_vs_wide", "paired_vs_wide_ci95"],
   ["paired_vs_wideview", "paired_vs_wideview_ci95"],
+  ["paired_vs_continued", "paired_vs_continued_ci95"],
 ] as const;
 
 function comparisons(v: unknown): v is Comparison[] {
@@ -345,6 +346,26 @@ export function validSnapshot(value: unknown): value is LabFourSnapshot {
     !optional(value.study, study) ||
     !optionalNullable(value.edge_benchmark, timing) ||
     !optionalNullable(value.diagnostics, diagnostics) ||
+    !optional(
+      value.regional_extension,
+      (v) =>
+        record(v) &&
+        boolean(v.available) &&
+        text(v.description) &&
+        text(v.scope) &&
+        v.external_pretraining === false &&
+        (v.checkpoint_sha256 === null || hash(v.checkpoint_sha256)) &&
+        (v.model === null ||
+          (record(v.model) &&
+            text(v.model.name) &&
+            widths(v.model.widths) &&
+            positiveInteger(v.model.parameters) &&
+            positiveInteger(v.model.backbone_parameters) &&
+            positiveInteger(v.model.head_parameters) &&
+            v.model.parameters ===
+              v.model.backbone_parameters + v.model.head_parameters)) &&
+        (!v.available || (v.model !== null && hash(v.checkpoint_sha256))),
+    ) ||
     !optional(value.wide_extension, wide) ||
     !optional(
       value.continued_extension,
@@ -429,6 +450,7 @@ export function validSnapshot(value: unknown): value is LabFourSnapshot {
       ["paired_vs_multiview", "multiview"],
       ["paired_vs_wide", "wide"],
       ["paired_vs_wideview", "wideview"],
+      ["paired_vs_continued", "continued"],
     ] as const) {
       const mean = row[field];
       if (mean == null) continue;
@@ -480,6 +502,7 @@ export function validSnapshot(value: unknown): value is LabFourSnapshot {
     "wide",
     "wideview",
     "continued",
+    "regional",
   ] as const) {
     const available = snapshot[`${method}_extension`]?.available === true;
     const ext = rows.filter((r) => r.method === method);

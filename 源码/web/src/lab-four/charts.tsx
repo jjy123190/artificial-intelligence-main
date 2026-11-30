@@ -167,7 +167,9 @@ export function FeatureComparison({ result }: { result: EpisodeResult }) {
             ? "本次未执行校准，样本特征和类别原型均保持不变。"
             : result.calibration === "variance" || result.calibration === "full"
               ? "样本位置不变；方差校准改变类别距离度量，不能仅由二维点位移判断。"
-              : "样本位置不变；本次校准调整类别原型，分类使用完整特征。"}
+              : result.calibration === "regional"
+                ? "样本显示局部匹配与全局表征组成的任务特征；中心仅描述支持集和预测分组，多初值与容量分配才是完整决策。"
+                : "样本位置不变；本次校准调整类别原型，分类使用完整特征。"}
       </p>
     </div>
   );

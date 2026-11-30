@@ -1,6 +1,6 @@
 # 实验四：统一 256 维 ResNet12 对照（2026-11-28）
 
-这里回答的是「在同一套 256 维骨干与固定任务上，监督学习、MAML、分布校准分别怎么样」，不是从历史记录里拼出最高分。三条主线均在 RTX 4050 Laptop GPU 上实际训练与评测，没有使用外部图像或预训练权重。网页、课程报告和 PPT 未在本次实验中改动。
+这里回答的是「在同一套 256 维骨干与固定任务上，监督学习、MAML、分布校准分别怎么样」，不是从历史记录里拼出最高分。三条主线均在 RTX 4050 Laptop GPU 上实际训练与评测，没有使用外部图像或预训练权重。训练提交后，网页、15页课程报告和17页PPT已同步本轮结果，并在Windows CPU实际部署。
 
 ## 固定测试结果
 
@@ -77,3 +77,7 @@ python -m experiments.lab04.unified256_eval select --work .local/unified256-retr
 python -m experiments.lab04.unified256_eval test --bundle .local/unified256-new-release
 python -m experiments.lab04.unified256_audit --bundle .local/unified256-new-release
 ```
+
+## 本地接收核验（2026-11-28）
+
+已接收提交1c16bdd，本机独立重算14,400任务、1,080,000次预测及验证选型，审计通过。CPU抽查24个任务共1800预测，1798与GPU归档一致；两处差异出现在5-shot去对齐与去均衡配置。CPU现场结果单独记录，正式表格保留GPU评测。网站展示单独的regional模型（82.64%），本表不参与网站模型选择；本表数值仍是报告与消融的研究证据。

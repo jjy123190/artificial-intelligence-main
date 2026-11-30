@@ -12,7 +12,7 @@ import { downloadJson } from "../api";
 import { percent } from "./charts";
 import { AccuracyPlot, PairedPlot, LatencyPlot } from "./EvidencePlots";
 import { reportPages, type ReportPage } from "./navigation";
-import { signedPoints } from "./presentation";
+import { calibrationNames, signedPoints } from "./presentation";
 import type { Comparison, LabFourSnapshot } from "./types";
 const timingNames: Record<string, string> = {
   baseline: "Baseline",
@@ -20,9 +20,10 @@ const timingNames: Record<string, string> = {
   calibrated: "完整校准",
   graph: "白化＋图传播",
   multiview: "双视图稳健校准",
-  wide: "较宽骨干＋度量训练",
-  wideview: "较宽双视图",
-  continued: "同容量续训双视图",
+  wide: calibrationNames.wide,
+  wideview: calibrationNames.wideview,
+  continued: calibrationNames.continued,
+  regional: calibrationNames.regional,
 };
 
 function EvidenceTable({
@@ -152,20 +153,31 @@ export default function Evaluation({
   snapshot: LabFourSnapshot;
   view?: ReportPage;
 }) {
-  const [shots, setShots] = useState<1 | 5>(1);
+  const [shots, setShots] = useState<1 | 5>(
+    snapshot.regional_extension?.available ? 5 : 1,
+  );
   const [ablationView, setAblationView] = useState<"modules" | "baseline">(
     "modules",
   );
   const [focusMethod, setFocusMethod] = useState<string>(
-    snapshot.graph_extension?.available ? "graph" : "full",
+    snapshot.regional_extension?.available
+      ? "regional"
+      : snapshot.graph_extension?.available
+        ? "graph"
+        : "full",
   );
   const rows = snapshot.comparisons.filter((r) => r.shot === shots);
   const ablations = snapshot.ablations.filter(
     (r) =>
       r.shot === shots &&
-      !["graph", "multiview", "wide", "wideview", "continued"].includes(
-        r.method,
-      ),
+      ![
+        "graph",
+        "multiview",
+        "wide",
+        "wideview",
+        "continued",
+        "regional",
+      ].includes(r.method),
   );
   const full = rows.find(
     (r) => r.method === "full" || r.method === "calibrated",
@@ -203,6 +215,7 @@ export default function Evaluation({
                   diagnostics: snapshot.diagnostics,
                   calibration: snapshot.calibration,
                   edge_benchmark: snapshot.edge_benchmark,
+                  regional_extension: snapshot.regional_extension,
                 },
                 "lab04-evaluation.json",
               )
@@ -242,6 +255,9 @@ export default function Evaluation({
       {view === "evaluation" &&
         (rows.length ? (
           <>
+            <p className="lab4-chart-note">
+              Baseline是监督学习对照，MAML是元学习对照；校准与匹配方案按具体方法命名。128维表示骨干输出维度；双视图使用同一图片的原图和翻转图，续训表示追加训练。
+            </p>
             <div className="lab4-evidence-toolbar">
               <label>
                 重点查看
@@ -337,7 +353,7 @@ export default function Evaluation({
             )}
             {focus?.method === "wide" && (
               <div className="lab4-incremental-note" role="status">
-                <strong>独立较宽模型研究 · 不是同预算校准消融</strong>
+                <strong>128维骨干＋度量训练 · 独立训练对照</strong>
                 <p>
                   {snapshot.wide_extension?.model?.parameters.toLocaleString(
                     "zh-CN",
@@ -346,7 +362,7 @@ export default function Evaluation({
                   {snapshot.wide_extension?.training?.epochs_completed}
                   轮，验证选中第
                   {snapshot.wide_extension?.training?.selected_epoch}
-                  轮。较宽骨干不做任务校准的准确率为
+                  轮。该128维骨干不做任务校准的准确率为
                   {percent(focus.raw_accuracy ?? 0, 2)}。 相对双视图方案：
                   {signedPoints(focus.paired_vs_multiview ?? 0)} ±{" "}
                   {((focus.paired_vs_multiview_ci95 ?? 0) * 100).toFixed(2)}
@@ -366,9 +382,9 @@ export default function Evaluation({
             )}
             {focus?.method === "wideview" && (
               <div className="lab4-incremental-note" role="status">
-                <strong>较宽双视图增量 · 同权重，不新增训练</strong>
+                <strong>128维骨干＋双视图 · 同权重，不新增训练</strong>
                 <p>
-                  相对原较宽方案：
+                  相对128维度量训练方案：
                   {focus.paired_vs_wide != null
                     ? signedPoints(focus.paired_vs_wide)
                     : "未记录"}{" "}
@@ -386,21 +402,39 @@ export default function Evaluation({
                 </p>
               </div>
             )}
+            {focus?.method === "regional" && (
+              <div className="lab4-incremental-note" role="status">
+                <strong>ResNet12＋局部匹配 · 全局与局部图像特征</strong>
+                <p>
+                  32 / 64 / 128 /
+                  256通道ResNet12，只使用mini-ImageNet基础64类训练，无外部预训练权重。
+                  含空间特征头约249万参数，与Baseline、MAML对照的容量和训练预算不同。
+                </p>
+                <p>
+                  每种shot为600个固定任务的平均值，现场运行只统计当前75张查询图片。
+                  相对128维续训双视图方案：
+                  {signedPoints(focus.paired_vs_continued ?? 0)} ±{" "}
+                  {((focus.paired_vs_continued_ci95 ?? 0) * 100).toFixed(2)}
+                  个百分点。
+                  同一批公开测试任务已用于多轮对照；区间不覆盖重训练波动。
+                </p>
+              </div>
+            )}
             {focus?.method === "continued" && (
               <div className="lab4-incremental-note" role="status">
-                <strong>同容量续训研究 · 额外训练预算单独披露</strong>
+                <strong>128维骨干＋续训双视图 · 追加训练</strong>
                 <p>
-                  与较宽模型相同509,856参数；额外训练
+                  与128维度量训练方案相同509,856参数；额外训练
                   {snapshot.continued_extension?.training?.additional_epochs}
                   轮，验证选择第
                   {
                     snapshot.continued_extension?.training
                       ?.selected_additional_epoch
                   }
-                  轮。沿用原较宽双视图分类配置，没有新增测试集参数搜索。
+                  轮。沿用128维双视图分类配置，没有新增测试集参数搜索。
                 </p>
                 <p>
-                  相对上一版较宽双视图：
+                  相对128维双视图方案：
                   {focus.paired_vs_wideview != null
                     ? signedPoints(focus.paired_vs_wideview)
                     : "未记录"}{" "}
@@ -415,7 +449,7 @@ export default function Evaluation({
                     0
                       ? "配对区间高于零。"
                       : "区间跨零或低于零，不能确认改善。")}
-                  这是增加训练预算的收益，不归为新的校准模块贡献；单训练种子的区间不覆盖重训练波动。
+                  这是追加训练预算的收益，不能归为校准模块贡献；单训练种子的区间不覆盖重训练波动。
                 </p>
               </div>
             )}
@@ -593,6 +627,11 @@ export default function Evaluation({
               支持集适应。中位数与P95反映延迟分布，不与缓存特征计时混排。
             </p>
           </header>
+          {snapshot.regional_extension?.available && (
+            <p className="lab4-chart-note">
+              ResNet12局部匹配方案尚未完成同口径20次计时；现场结果显示本次真实耗时，下表保留已有测量。
+            </p>
+          )}
           <LatencyPlot
             rows={snapshot.edge_benchmark.rows.filter((r) => r.shots === shots)}
             names={timingNames}

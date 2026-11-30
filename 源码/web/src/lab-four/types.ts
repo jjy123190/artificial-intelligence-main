@@ -9,7 +9,8 @@ export type Calibration =
   | "multiview"
   | "wide"
   | "wideview"
-  | "continued";
+  | "continued"
+  | "regional";
 export type EpisodeRequest = {
   method: Method;
   shots: 1 | 5;
@@ -37,6 +38,8 @@ export type Comparison = {
   paired_vs_wide_ci95?: number;
   paired_vs_wideview?: number;
   paired_vs_wideview_ci95?: number;
+  paired_vs_continued?: number;
+  paired_vs_continued_ci95?: number;
   raw_accuracy?: number;
   decision_rule?: "score_argmax" | "soft" | "balanced_capacity";
   transductive?: boolean;
@@ -61,6 +64,20 @@ export type ModuleContrast = {
   losses: number;
 };
 export type LabFourSnapshot = {
+  regional_extension?: {
+    available: boolean;
+    description: string;
+    scope: string;
+    external_pretraining: false;
+    checkpoint_sha256: string | null;
+    model: {
+      name: string;
+      widths: number[];
+      parameters: number;
+      backbone_parameters: number;
+      head_parameters: number;
+    } | null;
+  };
   continued_extension?: {
     available: boolean;
     description: string;

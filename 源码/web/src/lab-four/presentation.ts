@@ -8,9 +8,10 @@ import type {
 export const methodNames: Record<Method, string> = {
   baseline: "Baseline",
   maml: "MAML",
-  calibrated: "特征校准",
+  calibrated: "特征校准与匹配",
 };
 export const calibrationNames: Record<Calibration, string> = {
+  regional: "ResNet12＋局部匹配",
   none: "仅训练对齐",
   mean: "均值校准",
   variance: "方差校准",
@@ -18,9 +19,9 @@ export const calibrationNames: Record<Calibration, string> = {
   full: "完整特征校准",
   graph: "白化＋图传播校准",
   multiview: "双视图稳健校准",
-  wide: "较宽骨干＋度量训练",
-  wideview: "较宽骨干＋双视图校准",
-  continued: "同容量续训＋双视图",
+  wide: "128维骨干＋度量训练",
+  wideview: "128维骨干＋双视图",
+  continued: "128维骨干＋续训双视图",
 };
 export const runKey = (run: Pick<EpisodeRequest, "method" | "calibration">) =>
   run.method === "calibrated" ? `calibrated:${run.calibration}` : run.method;

@@ -18,7 +18,14 @@
     "test:browser": "node scripts/check-lab03-browser.mjs",
     "test:workbench": "node scripts/check-workbench-browser.mjs",
     "test:lab04": "node scripts/check-lab04-browser.mjs",
-    "test:lab04-contract": "node scripts/check-lab04-contract.mjs"
+    "test:lab04-contract": "node scripts/check-lab04-contract.mjs",
+    "test:lab04-regional": "node scripts/check-lab04-regional.mjs",
+    "test:lab04-unified": "node scripts/check-unified256.mjs",
+    "test:lab04-upload": "node scripts/check-lab04-upload.mjs",
+    "test:lab04-product": "node scripts/check-lab04-product.mjs",
+    "test:lab04-product-contract": "node scripts/check-lab04-product-contract.mjs",
+    "test:lab04-visuals": "node scripts/check-result-analysis.mjs",
+    "test:lab04-recovery": "node scripts/check-lab04-recovery.mjs"
   },
   "dependencies": {
     "@phosphor-icons/react": "^2.1.10",

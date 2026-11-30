@@ -1,0 +1,310 @@
+@layer components {
+  .td-section {
+    margin-top: 32px;
+    padding-top: 28px;
+    border-top: 1px solid var(--border);
+    min-width: 0;
+  }
+  .td-tabs {
+    margin-bottom: 14px;
+  }
+  .td-tabs button {
+    min-height: 44px;
+  }
+  .td-table-scroll {
+    position: relative;
+    overflow-x: auto;
+    max-width: 100%;
+  }
+  .regional-product .td-class-table {
+    width: 100%;
+    min-width: 640px;
+    border-collapse: separate;
+    border-spacing: 5px;
+    table-layout: fixed;
+  }
+  .regional-product .td-class-table th {
+    border: 0;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    font-size: 0.76rem;
+    line-height: 1.6;
+    padding: 8px 6px;
+    text-align: center;
+  }
+  .regional-product .td-class-table th:first-child {
+    width: 180px;
+    text-align: left;
+  }
+  .regional-product .td-class-table td {
+    padding: 0;
+    border: 0;
+  }
+  .td-heat {
+    position: relative;
+    width: 100%;
+    min-height: 64px;
+    border: 1px solid transparent;
+    border-radius: 4px;
+    cursor: pointer;
+    font: inherit;
+  }
+  .td-heat strong {
+    display: block;
+    font-size: 0.9rem;
+    font-variant-numeric: tabular-nums;
+  }
+  .td-heat small {
+    display: block;
+    font-size: 0.7rem;
+    margin-top: 3px;
+  }
+  .td-heat-high {
+    background: #28573f;
+    color: #fff;
+  }
+  .td-heat-mid {
+    background: #dce8dd;
+    color: #224332;
+  }
+  .td-heat-low {
+    background: #f5ddd2;
+    color: #72351e;
+  }
+  .td-controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: end;
+    gap: 16px;
+    margin: 12px 0;
+  }
+  .td-controls label {
+    display: grid;
+    gap: 6px;
+    font-size: 0.78rem;
+    color: var(--muted);
+  }
+  .td-controls select {
+    min-height: 44px;
+    max-width: 100%;
+    padding: 8px 12px;
+    background: var(--surface);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 5px;
+    font: inherit;
+  }
+  .td-image-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(230px, 0.55fr);
+    gap: 28px;
+    align-items: start;
+  }
+  .td-image-grid {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 12px;
+  }
+  .td-image {
+    min-width: 0;
+    min-height: 44px;
+    border: 2px solid transparent;
+    border-radius: 4px;
+    padding: 4px;
+    font: inherit;
+    cursor: pointer;
+  }
+  .td-image img {
+    display: block;
+    aspect-ratio: 1;
+    width: 100%;
+    object-fit: cover;
+    border-radius: 2px;
+  }
+  .td-image span {
+    display: block;
+    margin-top: 6px;
+    font-size: 0.66rem;
+    line-height: 1.6;
+  }
+  .td-image-all {
+    background: #dce8dd;
+    color: #224332;
+  }
+  .td-image-mixed {
+    background: #f4e7cd;
+    color: #62441a;
+  }
+  .td-image-none {
+    background: #f5ddd2;
+    color: #72351e;
+  }
+  .td-image[aria-pressed="true"] {
+    border-color: var(--rp-accent);
+    outline: 2px solid var(--rp-accent);
+    outline-offset: 2px;
+  }
+  .td-image-detail {
+    position: sticky;
+    top: 110px;
+    max-height: calc(100vh - 132px);
+    overflow-y: auto;
+    scroll-margin-top: 110px;
+    min-width: 0;
+    border-left: 1px solid var(--border);
+    padding-left: 22px;
+  }
+  .td-image-detail > img {
+    width: 112px;
+    height: 112px;
+    object-fit: cover;
+    border-radius: 4px;
+    image-rendering: auto;
+  }
+  .td-image-detail h4 {
+    font-size: 0.9rem;
+    margin: 12px 0 6px;
+  }
+  .td-image-detail ul {
+    list-style: none;
+    padding: 0;
+    margin: 18px 0;
+  }
+  .td-image-detail li {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(70px, 0.8fr);
+    gap: 10px;
+    padding: 12px 6px;
+    border-bottom: 1px solid var(--border);
+    font-size: 0.72rem;
+    line-height: 1.6;
+  }
+  .td-image-detail li strong {
+    text-align: right;
+  }
+  .td-image-detail li small {
+    display: block;
+    font-size: 0.66rem;
+    font-weight: 400;
+  }
+  .td-right strong {
+    color: #245f43;
+  }
+  .td-wrong strong {
+    color: #943a23;
+  }
+  .td-focused {
+    background: #f5e8d8;
+  }
+  .td-empty {
+    padding: 20px 0;
+    font-size: 0.85rem;
+    color: var(--muted);
+  }
+  .td-tradeoff-chart {
+    max-width: 100%;
+  }
+  .td-tradeoff-svg {
+    display: block;
+    width: 100%;
+    height: auto;
+    background: #faf7f0;
+  }
+  .td-tradeoff-svg text {
+    font:
+      12px "Segoe UI",
+      "Microsoft YaHei",
+      sans-serif;
+    fill: #554a3c;
+  }
+  .td-tradeoff-options {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
+    margin-top: 18px;
+  }
+  .td-tradeoff-options button {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    padding: 12px;
+    min-height: 52px;
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    background: transparent;
+    color: var(--text);
+    font: inherit;
+    font-size: 0.75rem;
+    text-align: left;
+    cursor: pointer;
+  }
+  .td-tradeoff-options button[aria-pressed="true"] {
+    background: #f5e8d8;
+    border-color: var(--rp-accent);
+  }
+  .td-tradeoff-options strong {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    color: var(--rp-accent);
+  }
+  .td-tradeoff-options small {
+    display: block;
+    font-weight: 400;
+    margin-top: 4px;
+  }
+  @media (max-width: 900px) {
+    .td-image-layout {
+      grid-template-columns: 1fr;
+    }
+    .td-image-grid {
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+    }
+    .td-image-detail {
+      position: static;
+      max-height: none;
+      overflow: visible;
+      border-left: 0;
+      border-top: 1px solid var(--border);
+      padding: 20px 0 0;
+    }
+    .td-image-detail ul {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 0 22px;
+    }
+    .td-tradeoff-options {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+  @media (max-width: 600px) {
+    .td-controls {
+      gap: 12px;
+    }
+    .td-controls label {
+      flex: 1;
+      min-width: 0;
+    }
+    .td-image-grid {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 10px;
+    }
+    .td-image-detail ul,
+    .td-tradeoff-options {
+      grid-template-columns: 1fr;
+    }
+    .td-tradeoff-chart {
+      overflow-x: auto;
+    }
+    .td-tradeoff-svg {
+      min-width: 0;
+    }
+    .regional-product .td-class-table {
+      min-width: 550px;
+    }
+    .regional-product .td-class-table th:first-child {
+      width: 130px;
+    }
+  }
+}

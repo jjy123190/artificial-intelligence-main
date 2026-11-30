@@ -69,16 +69,15 @@ const cases = [
   ].map(([page, moduleId]) => ["#/" + page, lab2(page, moduleId)]),
 ];
 // Retired lab-four entries have no navigation slot, but old links still work.
-assert.deepEqual(modules.lab04, [
-  "inference",
-  "protocol",
-  "evaluation",
+assert.deepEqual(modules.lab04, ["inference", "protocol", "evaluation"]);
+for (const retired of [
+  "requirements",
+  "materials",
+  "history",
   "ablations",
   "reliability",
   "deployment",
-  "history",
-]);
-for (const retired of ["requirements", "materials"]) {
+]) {
   assert.deepEqual(parseRoute("#/labs/lab04/" + retired), {
     page: "task",
     labId: "lab04",
@@ -140,7 +139,12 @@ assert.deepEqual(modules.lab02, [
   "hybrid",
 ]);
 for (const [lab, tasks] of Object.entries(modules)) {
-  assert.deepEqual(parseRoute(labHref(lab)), { page: "lab", labId: lab });
+  assert.deepEqual(
+    parseRoute(labHref(lab)),
+    lab === "lab04"
+      ? { page: "task", labId: lab, moduleId: "inference" }
+      : { page: "lab", labId: lab },
+  );
   for (const moduleId of tasks)
     assert.deepEqual(parseRoute(labHref(lab, moduleId)), {
       page: "task",

@@ -273,6 +273,61 @@ for (const mutate of [
     "invalid continuation identity or budget",
   );
 }
+const regional = structuredClone(continued);
+regional.regional_extension = {
+  available: true,
+  description: "Independent self-trained regional model fixture",
+  scope: "Different capacity and training budget",
+  external_pretraining: false,
+  checkpoint_sha256: "d".repeat(64),
+  model: {
+    name: "ResNet12-Regional",
+    widths: [32, 64, 128, 256],
+    parameters: 2494208,
+    backbone_parameters: 2018048,
+    head_parameters: 476160,
+  },
+};
+for (const shot of [1, 5])
+  regional.comparisons.push({
+    method: "regional",
+    label: "Regional",
+    shot,
+    accuracy: 0.8,
+    ci95: 0.01,
+    episodes: 600,
+    timing_scope: "not_recorded",
+    paired_delta: 0.4,
+    paired_ci95: 0.01,
+    paired_vs_continued: 0.2,
+    paired_vs_continued_ci95: 0.01,
+    transductive: true,
+    balanced_queries: true,
+    decision_rule: "balanced_capacity",
+  });
+regional.verification.extension_tasks = 7200;
+assert.equal(validSnapshot(regional), true, "regional website extension");
+for (const mutate of [
+  (v) => v.regional_extension.model.parameters++,
+  (v) => v.regional_extension.model.head_parameters++,
+  (v) => (v.regional_extension.external_pretraining = true),
+  (v) => (v.regional_extension.checkpoint_sha256 = ""),
+  (v) => (v.regional_extension.available = false),
+  (v) => (v.regional_extension.model = null),
+  (v) => (v.comparisons.at(-1).paired_vs_continued = 0.5),
+  (v) => delete v.comparisons.at(-1).paired_vs_continued_ci95,
+  (v) => v.comparisons.pop(),
+  (v) => (v.verification.extension_tasks = 6000),
+]) {
+  const invalid = structuredClone(regional);
+  mutate(invalid);
+  assert.equal(
+    validSnapshot(invalid),
+    false,
+    "invalid regional evidence or identity",
+  );
+}
+
 const mutations = [
   (v) => (v.module_contrasts.rows[0] = null),
   (v) => (v.module_contrasts.rows[0].paired_delta = 0.9),

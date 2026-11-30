@@ -205,10 +205,62 @@ class LabFourTask(StrictModel):
     method: Literal["baseline", "maml", "calibrated"] = "calibrated"
     shots: Annotated[int, Field(strict=True, ge=1, le=5)] = 1
     seed: Annotated[int, Field(strict=True, ge=0, le=2_147_483_647)] = 20261122
-    calibration: Literal["none", "mean", "variance", "prototype", "full", "graph", "multiview", "wide", "wideview", "continued"] = "full"
+    calibration: Literal["none", "mean", "variance", "prototype", "full", "graph", "multiview", "wide", "wideview", "continued", "regional"] = "full"
 
     @model_validator(mode="after")
     def supported_shots(self):
         if self.shots not in (1, 5):
             raise ValueError("本实验支持每类1张或5张支持样本")
+        return self
+
+
+class UnifiedLabFourTask(StrictModel):
+    method: Literal["baseline", "maml", "full", "no_alignment", "no_mean", "no_variance", "no_update", "no_balance", "full_flip", "full_local", "full_flip_local", "maml_no_adapt"] = "full"
+    shots: Literal[1, 5] = 5
+    seed: int = Field(default=20261128, ge=0, le=2147483647)
+
+
+class LabFourInputPreview(StrictModel):
+    shots: Annotated[int, Field(strict=True, ge=1, le=5)] = 5
+    seed: Annotated[int, Field(strict=True, ge=0, le=2147483647)] = 20261124
+
+    @model_validator(mode="after")
+    def supported_shots(self):
+        if self.shots not in (1, 5):
+            raise ValueError("每类示例数量应为1或5")
+        return self
+
+
+class ProductLabFourTask(LabFourInputPreview):
+    method: Literal["regional", "full", "baseline", "maml", "no_alignment", "no_mean", "no_variance", "no_update", "no_balance", "full_flip", "full_local", "full_flip_local", "maml_no_adapt"] = "regional"
+
+
+class UploadedImage(StrictModel):
+    name: Annotated[StrictStr, Field(min_length=1, max_length=180)]
+    image: Annotated[StrictStr, Field(min_length=20, max_length=2800000)]
+
+
+class UploadedClass(StrictModel):
+    name: Annotated[StrictStr, Field(min_length=1, max_length=60)]
+    support: Annotated[list[UploadedImage], Field(min_length=1, max_length=5)]
+
+
+class UploadedQuery(UploadedImage):
+    target: Annotated[int, Field(strict=True, ge=0, le=4)] | None = None
+
+
+class UploadedLabFourTask(ProductLabFourTask):
+    classes: Annotated[list[UploadedClass], Field(min_length=5, max_length=5)]
+    queries: Annotated[list[UploadedQuery], Field(min_length=1, max_length=75)]
+    balanced: bool = Field(default=False, strict=True)
+
+    @model_validator(mode="after")
+    def uploaded_task(self):
+        names = [c.name.strip() for c in self.classes]
+        if any(not n for n in names) or len(set(names)) != 5:
+            raise ValueError("请填写5个不同的类别名称")
+        if any(len(c.support) != self.shots for c in self.classes):
+            raise ValueError("每个类别的参考图片数量必须与1-shot或5-shot设置一致")
+        if self.balanced and len(self.queries) % 5:
+            raise ValueError("均衡模式需要查询图片总数为5的倍数")
         return self

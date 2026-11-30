@@ -57,7 +57,7 @@ class ContinuedReleaseTests(unittest.TestCase):
         snapshot=LabFourService(self.directory).snapshot()
         self.assertTrue(snapshot['continued_extension']['available'])
         self.assertEqual(snapshot['continued_extension']['training']['additional_epochs'],16)
-        self.assertEqual(snapshot['verification']['extension_tasks'],6000)
+        self.assertEqual(snapshot['verification']['extension_tasks'],6000 + (1200 if snapshot.get('regional_extension',{}).get('available') else 0))
         expected=json.loads((self.directory/'continued_results.json').read_text(encoding='utf-8'))
         for row in expected['rows']:
             rendered=next(r for r in snapshot['comparisons'] if r['method']=='continued' and r['shot']==row['shots'])

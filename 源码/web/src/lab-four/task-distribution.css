@@ -1,0 +1,105 @@
+@layer components {
+  .bd-controls select {
+    min-height: 44px;
+  }
+  .bd-summary {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 22px 36px;
+    padding: 20px 0;
+    border-top: 1px solid var(--border);
+    border-bottom: 1px solid var(--border);
+    margin: 24px 0;
+  }
+  .bd-summary dt {
+    color: var(--muted);
+    font-size: 0.76rem;
+    line-height: 1.7;
+  }
+  .bd-summary dd {
+    margin: 8px 0 0;
+    color: var(--rp-accent);
+    font-size: 1.35rem;
+    font-weight: 650;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.5;
+  }
+  .bd-histogram {
+    display: grid;
+    gap: 7px;
+    margin: 20px 0;
+  }
+  .bd-bin {
+    display: grid;
+    grid-template-columns: 92px minmax(0, 1fr) 92px;
+    gap: 16px;
+    align-items: center;
+    min-height: 44px;
+    padding: 10px 12px;
+    background: transparent;
+    color: var(--text);
+    border: 1px solid transparent;
+    border-radius: 4px;
+    text-align: left;
+    font: inherit;
+    font-size: 0.78rem;
+    cursor: pointer;
+  }
+  .bd-bin[aria-pressed="true"] {
+    border-color: var(--rp-accent);
+    background: #f5e8d8;
+  }
+  .bd-bin strong {
+    font-size: 0.78rem;
+    font-weight: 600;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+  .bd-bar-track {
+    height: 22px;
+    display: block;
+    background: #e8dfd2;
+    border-radius: 2px;
+    overflow: hidden;
+  }
+  .bd-bar-track > span {
+    height: 100%;
+    display: block;
+    background: #64837d;
+  }
+  .bd-bin[aria-pressed="true"] .bd-bar-track > span {
+    background: var(--rp-accent);
+  }
+  .bd-bin-detail {
+    font-size: 0.85rem;
+    padding: 14px 16px;
+    border-left: 3px solid var(--rp-accent);
+    background: #f5e8d8;
+  }
+  @media (max-width: 600px) {
+    .bd-summary {
+      grid-template-columns: 1fr;
+      gap: 18px;
+    }
+    .bd-summary dd {
+      font-size: 1.2rem;
+    }
+    .bd-bin {
+      grid-template-columns: 76px minmax(0, 1fr) 76px;
+      gap: 8px;
+      padding: 8px 2px;
+      font-size: 0.72rem;
+    }
+    .bd-bin strong {
+      font-size: 0.72rem;
+    }
+    .bd-controls label {
+      width: 100%;
+      justify-content: space-between;
+    }
+    .bd-controls select {
+      min-width: 0;
+      max-width: 70%;
+    }
+  }
+}

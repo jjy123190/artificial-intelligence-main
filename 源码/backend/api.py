@@ -77,7 +77,7 @@ def experiment_data():
             "note": "读取本地保存的实测结果。全部分类标签均为合成标签，不代表真实企业监管准确率。"}
 
 
-async def _body(request: Request, schema):
+async def _body(request: Request, schema, max_bytes=MAX_BODY_BYTES):
     media = request.headers.get("content-type", "").split(";", 1)[0].strip().lower()
     if media != "application/json":
         raise WebError("content_type", "请使用JSON格式提交数据", 415)
@@ -86,8 +86,8 @@ async def _body(request: Request, schema):
     chunks, size = [], 0
     async for chunk in request.stream():
         size += len(chunk)
-        if size > MAX_BODY_BYTES:
-            raise WebError("too_large", f"输入超过{MAX_BODY_BYTES // 1024}KB，请精简案例", 413)
+        if size > max_bytes:
+            raise WebError("too_large", f"输入超过{max_bytes // 1024}KB，请精简案例", 413)
         chunks.append(chunk)
     try:
         value = json.loads(b"".join(chunks).decode("utf-8-sig"))
@@ -101,6 +101,8 @@ async def _body(request: Request, schema):
 
 
 def create_app(service: InferenceService | None = None, governance_database: Path | None = None, governance_runner=None, lab_four_service=None) -> FastAPI:
+    from .runtime_revision import runtime_revision
+    started_revision = runtime_revision(ROOT)
     app = FastAPI(title="股权推理工作台", docs_url=None, redoc_url=None, openapi_url=None)
     app.state.inference = service or InferenceService()
     from .lab_four import LabFourService
@@ -134,7 +136,7 @@ def create_app(service: InferenceService | None = None, governance_database: Pat
 
     @app.get("/api/health")
     def health():
-        return {"status": "ok", "app": APP_NAME, "workspace_id": WORKSPACE_ID}
+        return {"status": "ok", "app": APP_NAME, "workspace_id": WORKSPACE_ID, "runtime_revision": started_revision}
 
     course_slots = threading.BoundedSemaphore(2)
     def course_task(operation, payload):
@@ -168,6 +170,67 @@ def create_app(service: InferenceService | None = None, governance_database: Pat
             return await run_in_threadpool(snapshot)
         except (ValueError, OSError) as exc:
             raise WebError("lab03_data_unavailable", "实验三数据无法读取。请重新生成数据后重试。", 503) from exc
+
+    from .schemas import UnifiedLabFourTask
+    app.state.lab_four_unified = None
+
+    def unified_service():
+        if app.state.lab_four_unified is None:
+            from .lab_four_unified import UnifiedLabFourService
+            app.state.lab_four_unified = UnifiedLabFourService(ROOT / "outputs" / "lab04")
+        return app.state.lab_four_unified
+
+    @app.get("/api/labs/lab04/unified/snapshot")
+    async def unified_lab_four_snapshot():
+        return await run_in_threadpool(lambda: unified_service().snapshot())
+
+    @app.post("/api/labs/lab04/unified/run")
+    async def unified_lab_four_run(request: Request):
+        value = await _body(request, UnifiedLabFourTask)
+        return await run_in_threadpool(lambda: unified_service().run(value.model_dump()))
+
+    from .schemas import ProductLabFourTask
+    app.state.lab_four_product = None
+
+    def product_service():
+        if app.state.lab_four_product is None:
+            from .lab_four_product import ProductLabFourService
+            app.state.lab_four_product = ProductLabFourService(ROOT / "outputs" / "lab04")
+        return app.state.lab_four_product
+
+    @app.get("/api/labs/lab04/product/snapshot")
+    async def product_lab_four_snapshot():
+        return await run_in_threadpool(lambda: product_service().snapshot())
+
+    app.state.lab_four_live = None
+    def live_service():
+        # Construct on the event-loop thread, not concurrently in the worker pool.
+        if app.state.lab_four_live is None:
+            from .lab_four_live import LiveLabFourService
+            app.state.lab_four_live = LiveLabFourService(ROOT / 'outputs' / 'lab04')
+        return app.state.lab_four_live
+
+    @app.get('/api/labs/lab04/product/catalog')
+    async def product_lab_four_catalog():
+        return await run_in_threadpool(live_service().snapshot)
+
+    @app.post('/api/labs/lab04/product/preview')
+    async def product_lab_four_preview(request: Request):
+        from .schemas import LabFourInputPreview
+        v = await _body(request, LabFourInputPreview)
+        return await run_in_threadpool(live_service().preview, v.shots, v.seed)
+
+    @app.post("/api/labs/lab04/product/run")
+    async def product_lab_four_run(request: Request):
+        value = await _body(request, ProductLabFourTask)
+        return await run_in_threadpool(live_service().run, value.model_dump())
+
+    @app.post("/api/labs/lab04/product/upload")
+    async def product_lab_four_upload(request: Request):
+        from .schemas import UploadedLabFourTask
+        from .lab_four_upload import run_upload
+        value = await _body(request, UploadedLabFourTask, max_bytes=25 * 1024 * 1024)
+        return await run_in_threadpool(run_upload, live_service(), value.model_dump())
 
     @app.get("/api/labs/lab04/snapshot")
     async def lab_four_snapshot():
